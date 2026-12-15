@@ -16,6 +16,12 @@ typedef enum{
     CLIC_ERR_DUPLICATE,
     CLIC_ERR_NOT_FOUND,
 
+    // Erros gerais
+    CLIC_ERR_NO_NAME,
+    CLIC_ERR_NULL_ARG,
+
+    CLIC_ERR_INTERNAL,
+
     CLIC_ERR_NOMEM
 } clic_error;
 

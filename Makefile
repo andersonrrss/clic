@@ -1,22 +1,29 @@
-CC=gcc
-CFLAGS = -Iinclude -Wall -Wextra
-TARGET = out/tests
+CC = gcc
+CFLAGS = -Wall -Wextra -Iinclude -std=c11
 
-LIB_SRCS = $(wildcard src/*.c)
-LIB_OBJS = $(LIB_SRCS:.c=.o)
+SRC = $(wildcard src/*.c)
+OBJ = $(SRC:src/%.c=build/%.o)
+TESTS = $(wildcard tests/test_*.c)
+TESTBIN = $(TESTS:tests/%.c=build/%)
 
-TESTS_SRCS = $(wildcard tests/*.c)
-TESTS_OBJS = $(TESTS_SRCS:.c=.o)
+LIB_TARGET = build/libclic.a
 
-all: $(TARGET)
+.PHONY: all test clean
 
-$(TARGET): $(TESTS_OBJS) $(LIB_OBJS)
-	$(CC) $^ -o $@
+all: $(LIB_TARGET)
 
-%.o : %.c
+$(LIB_TARGET): $(OBJ)
+	ar rcs $@ $^
+
+build/%.o : src/%.c
+	@mkdir -p build
 	$(CC) $(CFLAGS) -c $< -o $@
 
-clean:
-	rm -rf out/ *.o $(LIB_OBJS) $(TESTS_OBJS) $(TARGET)
+test: $(TESTBIN)
+	@for t in $(TESTBIN); do echo "=== $$t ==="; ./$$t || exit 1; done
 
-.PHONY: all clean
+build/test_% : tests/test_%.c $(LIB_TARGET)
+	$(CC) $(CFLAGS) $< $(LIB_TARGET) -o $@
+
+clean:
+	rm -rf build 

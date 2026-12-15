@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -32,7 +33,7 @@ static clic_error normalize_short(const char *s, char *out)
 
     if(strlen(p) != 1) return CLIC_ERR_SHORT_TOO_LONG;
     
-    if(isalpha((unsigned char)*p)) return CLIC_ERR_SHORT_INVALID_CHAR; 
+    if(!isalpha((unsigned char)*p)) return CLIC_ERR_SHORT_INVALID_CHAR; 
     
     *out = *p;
     return CLIC_OK;
@@ -45,7 +46,7 @@ static clic_error normalize_long(const char *s, const char **out)
         p += 2;
 
     size_t len = strlen(p);
-    if(len < 1) return CLIC_ERR_LONG_TOO_SHORT;
+    if(len < 2) return CLIC_ERR_LONG_TOO_SHORT;
     
     if(!isalnum((unsigned char)p[0])) 
         return CLIC_ERR_LONG_INVALID_CHAR;
@@ -63,6 +64,34 @@ static clic_error normalize_long(const char *s, const char **out)
     *out = p;
 
     return CLIC_OK;
+}
+
+static clic_error validate_names(const char *raw_short, const char *raw_long, char *short_out, const char **long_out)
+{
+    *short_out = 0;
+    *long_out  = NULL;
+
+    if (raw_short == NULL && raw_long == NULL) return CLIC_ERR_NO_NAME;
+
+    clic_error e;
+    if (raw_short != NULL && (e = normalize_short(raw_short, short_out)) != CLIC_OK)
+        return e;
+    if (raw_long != NULL && (e = normalize_long(raw_long, long_out)) != CLIC_OK)
+        return e;
+
+    return CLIC_OK;
+}
+
+static clic_error validate_arity(clic_value_arity arity)
+{
+    switch (arity) {
+        case CLIC_VALUE_FLAG:
+        case CLIC_VALUE_SINGLE:
+        case CLIC_VALUE_MULTI:
+            return CLIC_OK;
+        default:
+            return CLIC_ERR_INVALID_ARITY;
+    }
 }
 
 static struct clic_opt *find_short(struct clic_opt *head, char c)
@@ -88,30 +117,49 @@ static struct clic_opt *find_long(struct clic_opt *head, const char *name)
 }
 
 // ###########################################
+// ============ API PRIVADA =================
+// ###########################################
+
+void clic_opt_mark_provided(struct clic_opt* opt)
+{
+    if(opt != NULL)
+        opt->was_provided = true;
+}
+
+bool clic_opt_was_provided(struct clic_opt *opt)
+{
+    return opt != NULL && opt->was_provided;
+}
+
+bool clic_opt_add_to_list(struct clic_opt *new_opt, struct clic_opt **head)
+{
+    if(new_opt == NULL || head == NULL) return false;
+
+    new_opt->next = *(head);
+    *(head) = new_opt;
+    return true;
+}
+
+// ###########################################
 // ============   API PÚBLICA   =============
 // ###########################################
 
-clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char *raw_long, const char *description, clic_value_arity arity, opt_action_fn action, bool required){
-    struct clic_opt *opt = malloc(sizeof(struct clic_opt));
+clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char *raw_long, const char *description, 
+                        clic_value_arity arity, opt_action_fn action, bool required){
+    struct clic_opt *opt = calloc(1,sizeof(struct clic_opt));
+    
+    if(out == NULL) return CLIC_ERR_NULL_ARG;
 
     char short_norm;
     const char *long_norm;
 
     clic_error e;
-    // permite que o usuário digite "-v" ou "v" na definição da option
-    e = normalize_short(raw_short, &short_norm);
-    if(e != CLIC_OK)
-    {
-        free(opt);
+    if((e = validate_names(raw_short, raw_long, &short_norm, &long_norm)) != CLIC_OK)
         return e;
-    }
+    if((e = validate_arity(arity)) != CLIC_OK) 
+        return e;
 
-    e = normalize_long(raw_long, &long_norm);
-    if(e != CLIC_OK)
-    {   
-        free(opt);
-        return e;
-    }
+    if(action == NULL) return CLIC_ERR_NULL_ARG;
 
     opt->short_name = short_norm;
     opt->long_name = long_norm;
@@ -129,6 +177,7 @@ clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char
 
 clic_error clic_opt_find(struct clic_opt *head, const char *token, struct clic_opt **out)
 {
+    if(head == NULL || token == NULL || out == NULL) return CLIC_ERR_NULL_ARG;
     *out = NULL;
     
     if(strncmp(token, "--", 2) == 0)
@@ -161,15 +210,4 @@ void clic_opt_free_all(struct clic_opt *head)
         free(curr);
         curr = next;
     }
-}
-
-void clic_opt_mark_provided(struct clic_opt* opt)
-{
-    if(opt != NULL)
-        opt->was_provided = true;
-}
-
-bool clic_opt_was_provided(struct clic_opt *opt)
-{
-    return opt != NULL && opt->was_provided;
 }

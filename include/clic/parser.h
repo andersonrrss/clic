@@ -11,6 +11,6 @@ void clic_parser_free(clic_parser *parser);
 
 clic_error clic_parse(struct clic_parser *parser, int argc, char *argv[]);
 
-clic_error clic_parser_add_option(clic_opt *option);
+clic_error clic_parser_add_option(struct clic_parser *parser, clic_opt *option);
 
 #endif
