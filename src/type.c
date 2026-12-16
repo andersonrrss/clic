@@ -103,3 +103,43 @@ bool clic_to_uint(const char *s, unsigned int *out)
 	*out = (unsigned int)v;
 	return true;
 }
+
+bool clic_to_char(const char *s, char *out)
+{
+	if(s == NULL || out == NULL) return false;
+
+	if(s[0] != '\0' && s[1] == '\0')
+	{
+		*out = s[0];
+		return true;
+	}
+
+	return false;
+}
+
+bool clic_to_string(const char *s, const char **out)
+{
+	if(s == NULL || out == NULL) return false;
+	if(s[0] == '\0') return false;
+	
+	*out = s;
+	return true;
+}
+
+
+bool clic_convert(const char *s, clic_type type, void *out)
+{
+	bool result = false;
+    	switch (type) {
+        	case CLIC_STRING: return clic_to_string(s, out);
+		case CLIC_CHAR: return clic_to_char(s, out);
+        	case CLIC_DOUBLE: return clic_to_double(s, out);
+        	case CLIC_FLOAT: return clic_to_float(s, out);
+        	case CLIC_INT: return clic_to_int(s, out);
+	        case CLIC_LONG: return clic_to_long(s, out);
+	        case CLIC_UINT: return clic_to_uint(s, out);
+	        case CLIC_ULONG: return clic_to_ulong(s, out);
+	        case CLIC_NULL: return false;
+	}
+	return result;
+}

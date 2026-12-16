@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "clic/arity.h"
 #include "clic/opt.h"
 #include "clic/error.h"
 
@@ -13,18 +12,21 @@ struct clic_opt
     char short_name;
     const char *long_name;
     const char *description;
-    int argc;
-    char **argv;
+    unsigned int arity;
+    const char **arguments;
+    size_t argc;
+    size_t arg_capacity;
+    clic_type arg_type;
     bool was_provided;
     bool required;
-    clic_value_arity arity;
     opt_action_fn opt_action;
     clic_opt *next;
 };
 
-// ###########################################
-// ============ HELPERS PRIVADOS =============
-// ###########################################
+/*
+ * HELPERS PRIVADOS
+ * funções inacessíveis em arquivos externos
+*/
 
 static clic_error normalize_short(const char *s, char *out)
 {
@@ -82,18 +84,6 @@ static clic_error validate_names(const char *raw_short, const char *raw_long, ch
     return CLIC_OK;
 }
 
-static clic_error validate_arity(clic_value_arity arity)
-{
-    switch (arity) {
-        case CLIC_VALUE_FLAG:
-        case CLIC_VALUE_SINGLE:
-        case CLIC_VALUE_MULTI:
-            return CLIC_OK;
-        default:
-            return CLIC_ERR_INVALID_ARITY;
-    }
-}
-
 static struct clic_opt *find_short(struct clic_opt *head, char c)
 {
     for(struct clic_opt *curr = head; curr != NULL; curr = curr->next)
@@ -116,64 +106,10 @@ static struct clic_opt *find_long(struct clic_opt *head, const char *name)
     return NULL;
 }
 
-// ###########################################
-// ============ API PRIVADA =================
-// ###########################################
-
-void clic_opt_mark_provided(struct clic_opt* opt)
-{
-    if(opt != NULL)
-        opt->was_provided = true;
-}
-
-bool clic_opt_was_provided(struct clic_opt *opt)
-{
-    return opt != NULL && opt->was_provided;
-}
-
-bool clic_opt_add_to_list(struct clic_opt *new_opt, struct clic_opt **head)
-{
-    if(new_opt == NULL || head == NULL) return false;
-
-    new_opt->next = *(head);
-    *(head) = new_opt;
-    return true;
-}
-
-// ###########################################
-// ============   API PÚBLICA   =============
-// ###########################################
-
-clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char *raw_long, const char *description, 
-                        clic_value_arity arity, opt_action_fn action, bool required){
-    struct clic_opt *opt = calloc(1,sizeof(struct clic_opt));
-    
-    if(out == NULL) return CLIC_ERR_NULL_ARG;
-
-    char short_norm;
-    const char *long_norm;
-
-    clic_error e;
-    if((e = validate_names(raw_short, raw_long, &short_norm, &long_norm)) != CLIC_OK)
-        return e;
-    if((e = validate_arity(arity)) != CLIC_OK) 
-        return e;
-
-    if(action == NULL) return CLIC_ERR_NULL_ARG;
-
-    opt->short_name = short_norm;
-    opt->long_name = long_norm;
-    opt->description = description;
-    opt->opt_action = action;
-    opt->arity = arity;
-    opt->required = required;
-    opt->next = NULL;
-    opt->was_provided = false;
-    
-    (*out) = opt;
-
-    return CLIC_OK;
-}
+/*
+ * API PRIVADA 
+ * Getters e Setters, presentes no header mas não devem ser utilizadas pelo consumidor final
+*/
 
 clic_error clic_opt_find(struct clic_opt *head, const char *token, struct clic_opt **out)
 {
@@ -207,7 +143,128 @@ void clic_opt_free_all(struct clic_opt *head)
     while(curr != NULL)
     {
         next = curr->next;
+        free(curr->arguments);
         free(curr);
         curr = next;
     }
+}
+
+bool clic_opt_is_included(struct clic_opt *opt, struct clic_opt **head)
+{
+    struct clic_opt *p = *head;
+    while(p != NULL){
+    
+        if(p->short_name && opt->short_name && p->short_name == opt->short_name)
+            return CLIC_ERR_DUPLICATE;
+        if(p->long_name && opt->long_name && strcmp(p->long_name, p->long_name))
+            return CLIC_ERR_DUPLICATE;
+        
+        p = p->next;
+    }
+    return CLIC_OK;
+}
+
+clic_error clic_opt_add_to_list(struct clic_opt *new_opt, struct clic_opt **head)
+{
+    if(new_opt == NULL || head == NULL) return CLIC_ERR_NULL_ARG;
+
+    if(clic_opt_is_included(new_opt, head)) return CLIC_ERR_DUPLICATE;
+    new_opt->next = *(head);
+    *(head) = new_opt;
+    return CLIC_OK;
+}
+
+void clic_opt_mark_provided(struct clic_opt* opt)
+{
+    if(opt != NULL)
+        opt->was_provided = true;
+}
+
+bool clic_opt_was_provided(struct clic_opt *opt)
+{
+    return opt != NULL && opt->was_provided;
+}
+
+bool clic_opt_is_required(struct clic_opt *opt)
+{
+    return opt->required;
+}
+
+int clic_opt_get_arity(struct clic_opt *opt)
+{
+    return opt->arity;
+}
+
+clic_error clic_opt_add_argument(const char *arg, struct clic_opt *opt)
+{
+    /* INICIALIZA A LISTA */
+    if(opt->arguments == NULL)
+    {
+        const char **p = malloc(2 * sizeof(const char *));
+        if(p == NULL) 
+            return CLIC_ERR_NOMEM;
+        opt->arguments = p;
+        opt->arg_capacity = 2;
+    }
+    /* DOBRA A CAPACIDADE SE A LISTA FICAR CHEIA */
+    if(opt->argc == opt->arg_capacity)
+    {
+        size_t new_cap = opt->arg_capacity * 2;
+        const char **tmp = realloc(opt->arguments, new_cap * sizeof(const char*));
+        if(tmp == NULL) 
+            return CLIC_ERR_NOMEM;
+        opt->arg_capacity = new_cap;
+        opt->arguments = tmp;
+    }
+    /* REALMENTE ADICIONA O ARGUMENTO À LISTA */
+    opt->arguments[opt->argc++] = arg; // Só pra lembrar, o valor de arg_count só vai ser adicionado depois de ser usado
+
+    return CLIC_OK;
+}
+
+clic_type clic_opt_get_type(struct clic_opt *opt)
+{
+    return opt->arg_type;
+}
+
+size_t clic_opt_get_argc(struct clic_opt *opt)
+{
+    return opt->argc;
+}
+/*
+ * API PÚBLICA
+*/
+
+clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char *raw_long, const char *description, unsigned int arity, clic_type type,opt_action_fn action, bool required){
+    char short_norm;
+    const char *long_norm;
+    clic_error e;
+
+    struct clic_opt *opt = calloc(1,sizeof(struct clic_opt));
+   
+    if(out == NULL) 
+        return CLIC_ERR_NULL_ARG;
+    if((e = validate_names(raw_short, raw_long, &short_norm, &long_norm)) != CLIC_OK)
+        return e;
+    if(type == CLIC_NULL && arity != 0) 
+        return CLIC_ERR_INVALID_TYPE;
+    if(action == NULL) 
+        return CLIC_ERR_NULL_ARG;
+
+    opt->short_name = short_norm;
+    opt->long_name = long_norm;
+    opt->description = description;
+    opt->opt_action = action;
+    opt->arguments = NULL;
+    opt->argc = 0;
+    opt->arg_capacity = 0;
+    opt->arity = arity;
+    opt->arg_type = type;
+    opt->required = required;
+    opt->next = NULL;
+    opt->was_provided = false;
+    
+    (*out) = opt;
+
+    return CLIC_OK;
 }

@@ -1,10 +1,10 @@
 #ifndef ARITY_H
 #define ARITY_H
 
-typedef enum {
-	CLIC_VALUE_FLAG,
-	CLIC_VALUE_SINGLE,
-	CLIC_VALUE_MULTI
-} clic_value_arity;
+#include <stddef.h>
+
+#define CLIC_ARITY_FLAG 0
+#define CLIC_ARITY_SINGLE 1
+#define CLIC_ARITY_UNLIMITED ((unsigned)-1)
 
 #endif

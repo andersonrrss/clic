@@ -20,13 +20,15 @@ static inline const char *t_err_name(clic_error e)
 		T_CASE(CLIC_ERR_LONG_INVALID_CHAR);
 		T_CASE(CLIC_ERR_SHORT_TOO_LONG);
 		T_CASE(CLIC_ERR_SHORT_INVALID_CHAR);
-		T_CASE(CLIC_ERR_INVALID_ARITY);
 		T_CASE(CLIC_ERR_DUPLICATE);
 		T_CASE(CLIC_ERR_NOMEM);
 		T_CASE(CLIC_ERR_NOT_FOUND);
 		T_CASE(CLIC_ERR_NULL_ARG);
 		T_CASE(CLIC_ERR_INTERNAL);
 		T_CASE(CLIC_ERR_NO_NAME);
+		T_CASE(CLIC_ERR_INVALID_TYPE);
+		T_CASE(CLIC_ERR_MISSING_ARGS);
+		T_CASE(CLIC_ERR_TOO_MANY_ARGS);
 		T_CASE(CLIC_OK);
 	}
 	return "[UNKNOW]";
@@ -60,6 +62,8 @@ static inline void t_fail(const char *file, int line, const char *expr)
 	long long: "%lld", \
 	float: "%f", \
 	double: "%f", \
+	char *: "%s", \
+	char: "%c", \
 	default: "%d" \
 )
 
@@ -95,6 +99,6 @@ static inline void t_fail(const char *file, int line, const char *expr)
 } while (0)
 
 #define T_SUMMARY()					\
-	(printf(GREEN "Passed: %i\t" RED "Failed: %i\n" RESET, t_passed, t_fails), t_fails != 0)	
+	printf(GREEN "Passed: %i\t" RED "Failed: %i\n" RESET, t_passed, t_fails)
 
 #endif

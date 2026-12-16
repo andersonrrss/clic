@@ -2,6 +2,9 @@
 #include "clic/type.h"
 
 #include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static void test_clic_to_int(void)
 {
@@ -125,8 +128,80 @@ static void test_clic_to_ulong(void)
 	T_EXPECT_TYPE_FAIL(clic_to_ulong("999999999999999999999999", &n), n, 333);
 }
 
+static void test_clic_to_string(void)
+{
+	const char *s;
+	T_EXPECT_FALSE(clic_to_string(NULL, &s));
+	T_EXPECT_FALSE(clic_to_string("Valido", NULL));
+
+	T_EXPECT_FALSE(clic_to_string("", &s));
+	T_EXPECT_TRUE(clic_to_string("Valido", &s));
+}
+
+static void test_clic_to_char(void)
+{
+	char c = 'X';
+	T_EXPECT_TYPE_SUCCESS(clic_to_char("a", &c), c, 'a');
+	T_EXPECT_TYPE_SUCCESS(clic_to_char("Z", &c), c, 'Z');
+	T_EXPECT_TYPE_SUCCESS(clic_to_char("0", &c), c, '0');
+	T_EXPECT_TYPE_SUCCESS(clic_to_char("-", &c), c, '-');
+	T_EXPECT_TYPE_SUCCESS(clic_to_char(" ", &c), c, ' ');
+
+	c = 'X';
+	T_EXPECT_TYPE_FAIL(clic_to_char(NULL, &c), c, 'X');
+	T_EXPECT_TYPE_FAIL(clic_to_char("", &c), c, 'X');
+	T_EXPECT_TYPE_FAIL(clic_to_char("ab", &c), c, 'X');
+	T_EXPECT_TYPE_FAIL(clic_to_char("abc", &c), c, 'X');
+	T_EXPECT_TYPE_FAIL(clic_to_char(" a", &c), c, 'X');
+	T_EXPECT_TYPE_FAIL(clic_to_char("a ", &c), c, 'X');
+	T_EXPECT_FALSE(clic_to_char("a", NULL));
+	T_EXPECT_FALSE(clic_to_char(NULL, NULL));
+}
+
+static void test_clic_convert(void)
+{
+	/* Sucessos por tipo */
+	const char *str = NULL;
+	const char *input_str = "hello";
+	T_EXPECT_TRUE(clic_convert(input_str, CLIC_STRING, &str));
+	T_EXPECT_TRUE(str != NULL && strcmp(str, input_str) == 0);
+
+	char c = 'X';
+	T_EXPECT_TYPE_SUCCESS(clic_convert("a", CLIC_CHAR, &c), c, 'a');
+
+	int i = -999;
+	T_EXPECT_TYPE_SUCCESS(clic_convert("-42", CLIC_INT, &i), i, -42);
+
+	long l = -999;
+	T_EXPECT_TYPE_SUCCESS(clic_convert("1000000", CLIC_LONG, &l), l, 1000000L);
+
+	unsigned int u = 333;
+	T_EXPECT_TYPE_SUCCESS(clic_convert("42", CLIC_UINT, &u), u, 42);
+
+	unsigned long ul = 333;
+	T_EXPECT_TYPE_SUCCESS(clic_convert("999999", CLIC_ULONG, &ul), ul, 999999UL);
+
+	double d = -999.0;
+	T_EXPECT_TYPE_SUCCESS(clic_convert("2.5", CLIC_DOUBLE, &d), d, 2.5);
+
+	float f = -999.0f;
+	T_EXPECT_TYPE_SUCCESS(clic_convert("1.5", CLIC_FLOAT, &f), f, 1.5f);
+
+	/* Falhas: tipo inválido ou erro na conversão */
+	i = -999;
+	T_EXPECT_TYPE_FAIL(clic_convert("abc", CLIC_INT, &i), i, -999);
+	T_EXPECT_TYPE_FAIL(clic_convert("123", CLIC_NULL, &i), i, -999);
+	T_EXPECT_TYPE_FAIL(clic_convert("123", (clic_type)999, &i), i, -999);
+
+	/* Falhas: ponteiros NULL */
+	T_EXPECT_TYPE_FAIL(clic_convert(NULL, CLIC_INT, &i), i, -999);
+	T_EXPECT_FALSE(clic_convert("123", CLIC_INT, NULL));
+	T_EXPECT_FALSE(clic_convert(NULL, CLIC_STRING, NULL));
+}
+
 int main(void)
 {
+	printf("Type conversion tests;\n");
 	test_clic_to_long();
 	test_clic_to_int();
 	test_clic_to_double();
@@ -134,6 +209,9 @@ int main(void)
 	test_clic_to_ulong();
 	test_clic_to_uint();
 	test_clic_to_double();
+	test_clic_convert();
+	test_clic_to_string();
+	test_clic_to_char();
 	T_SUMMARY();
 	return 0;
 }
