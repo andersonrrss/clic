@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -Iinclude -std=c11
+CFLAGS = -Wall -Wextra -Iinclude -Isrc/private -std=c11
 
 SRC = $(wildcard src/*.c)
 OBJ = $(SRC:src/%.c=build/%.o)
@@ -8,9 +8,11 @@ TESTBIN = $(TESTS:tests/%.c=build/%)
 
 LIB_TARGET = build/libclic.a
 
-.PHONY: all test clean
+.PHONY: all test clean pomodoro example
 
 all: $(LIB_TARGET)
+
+example: build/pomodoro
 
 $(LIB_TARGET): $(OBJ)
 	ar rcs $@ $^
@@ -20,7 +22,10 @@ build/%.o : src/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 test: $(TESTBIN)
-	@for t in $(TESTBIN); do echo "=== $$t ==="; ./$$t || exit 1; done
+	@for t in $(TESTBIN); do ./$$t || exit 1; done
+
+build/pomodoro: example/main.c $(LIB_TARGET)
+	$(CC) $(CFLAGS) $< $(LIB_TARGET) -o $@
 
 build/test_% : tests/test_%.c $(LIB_TARGET)
 	$(CC) $(CFLAGS) $< $(LIB_TARGET) -o $@

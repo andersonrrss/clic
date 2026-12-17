@@ -3,7 +3,6 @@
 
 #include <limits.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 static void test_clic_to_int(void)
@@ -212,6 +211,5 @@ int main(void)
 	test_clic_convert();
 	test_clic_to_string();
 	test_clic_to_char();
-	T_SUMMARY();
-	return 0;
+	return T_SUMMARY();
 }

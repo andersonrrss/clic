@@ -29,6 +29,8 @@ static inline const char *t_err_name(clic_error e)
 		T_CASE(CLIC_ERR_INVALID_TYPE);
 		T_CASE(CLIC_ERR_MISSING_ARGS);
 		T_CASE(CLIC_ERR_TOO_MANY_ARGS);
+		T_CASE(CLIC_ERR_MISSING_REQUIRED);
+		T_CASE(CLIC_ERR_NO_ACTION);
 		T_CASE(CLIC_OK);
 	}
 	return "[UNKNOW]";
@@ -98,7 +100,6 @@ static inline void t_fail(const char *file, int line, const char *expr)
 	T_EQ(got, expected);				\
 } while (0)
 
-#define T_SUMMARY()					\
-	printf(GREEN "Passed: %i\t" RED "Failed: %i\n" RESET, t_passed, t_fails)
-
+#define T_SUMMARY() \
+    (printf(GREEN "Passed: %i\t" RED "Failed: %i\n" RESET, t_passed, t_fails), t_fails != 0)
 #endif

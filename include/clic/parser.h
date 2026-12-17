@@ -1,16 +1,11 @@
 #ifndef PARSER_H
 #define PARSER_H
 
+#include "clic/command.h"
 #include "clic/error.h"
-#include "clic/opt.h"
 
-typedef struct clic_parser clic_parser;
+clic_error clic_parse(struct clic_command *root, int argc, const char **argv);
 
-struct clic_parser *clic_parser_init(void);
-void clic_parser_free(clic_parser *parser);
-
-clic_error clic_parse(struct clic_parser *parser, int argc, char *argv[]);
-
-clic_error clic_parser_add_option(struct clic_parser *parser, clic_opt *option);
+clic_error clic_run(struct clic_command *root, void *user_data, int *exit_code);
 
 #endif

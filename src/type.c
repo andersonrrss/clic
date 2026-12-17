@@ -129,7 +129,6 @@ bool clic_to_string(const char *s, const char **out)
 
 bool clic_convert(const char *s, clic_type type, void *out)
 {
-	bool result = false;
     	switch (type) {
         	case CLIC_STRING: return clic_to_string(s, out);
 		case CLIC_CHAR: return clic_to_char(s, out);
@@ -141,5 +140,5 @@ bool clic_convert(const char *s, clic_type type, void *out)
 	        case CLIC_ULONG: return clic_to_ulong(s, out);
 	        case CLIC_NULL: return false;
 	}
-	return result;
+	return false;
 }

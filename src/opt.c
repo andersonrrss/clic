@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "clic/opt.h"
+#include "opt_priv.h"
 #include "clic/error.h"
 
 struct clic_opt
@@ -19,7 +20,6 @@ struct clic_opt
     clic_type arg_type;
     bool was_provided;
     bool required;
-    opt_action_fn opt_action;
     clic_opt *next;
 };
 
@@ -106,14 +106,41 @@ static struct clic_opt *find_long(struct clic_opt *head, const char *name)
     return NULL;
 }
 
+static bool clic_opt_is_included(const struct clic_opt *opt, struct clic_opt *head)
+{
+    if (opt == NULL || head == NULL) return false;
+
+    if (opt->short_name != 0 && find_short(head, opt->short_name) != NULL)
+        return true;
+    if (opt->long_name != NULL && find_long(head, opt->long_name) != NULL)
+        return true;
+
+    return false;
+}
+
+static size_t clic_type_size(clic_type t)
+{
+    switch (t) {
+        case CLIC_CHAR:   return sizeof(char);
+        case CLIC_INT:    return sizeof(int);
+        case CLIC_UINT:   return sizeof(unsigned int);
+        case CLIC_LONG:   return sizeof(long);
+        case CLIC_ULONG:  return sizeof(unsigned long);
+        case CLIC_FLOAT:  return sizeof(float);
+        case CLIC_DOUBLE: return sizeof(double);
+        case CLIC_STRING: return sizeof(const char *);
+        case CLIC_NULL:   return 0;
+    }
+    return 0;
+} 
+
 /*
  * API PRIVADA 
- * Getters e Setters, presentes no header mas não devem ser utilizadas pelo consumidor final
 */
 
 clic_error clic_opt_find(struct clic_opt *head, const char *token, struct clic_opt **out)
 {
-    if(head == NULL || token == NULL || out == NULL) return CLIC_ERR_NULL_ARG;
+    if(token == NULL || out == NULL) return CLIC_ERR_NULL_ARG;
     *out = NULL;
     
     if(strncmp(token, "--", 2) == 0)
@@ -136,6 +163,21 @@ clic_error clic_opt_find(struct clic_opt *head, const char *token, struct clic_o
     return *out ? CLIC_OK : CLIC_ERR_NOT_FOUND;
 }
 
+clic_opt *clic_opt_find_by_name(clic_opt *head, const char *name)
+{
+    if (name == NULL || name[0] == '\0') return NULL;
+
+    if (name[0] == '-') {
+        clic_opt *o = NULL;
+        if (clic_opt_find(head, name, &o) != CLIC_OK) return NULL;
+        return o;
+    }
+
+    if (name[1] == '\0')
+        return find_short(head, name[0]);
+    return find_long(head, name);
+}
+
 void clic_opt_free_all(struct clic_opt *head)
 {
     struct clic_opt *curr = head;
@@ -149,26 +191,11 @@ void clic_opt_free_all(struct clic_opt *head)
     }
 }
 
-bool clic_opt_is_included(struct clic_opt *opt, struct clic_opt **head)
-{
-    struct clic_opt *p = *head;
-    while(p != NULL){
-    
-        if(p->short_name && opt->short_name && p->short_name == opt->short_name)
-            return CLIC_ERR_DUPLICATE;
-        if(p->long_name && opt->long_name && strcmp(p->long_name, p->long_name))
-            return CLIC_ERR_DUPLICATE;
-        
-        p = p->next;
-    }
-    return CLIC_OK;
-}
-
 clic_error clic_opt_add_to_list(struct clic_opt *new_opt, struct clic_opt **head)
 {
     if(new_opt == NULL || head == NULL) return CLIC_ERR_NULL_ARG;
 
-    if(clic_opt_is_included(new_opt, head)) return CLIC_ERR_DUPLICATE;
+    if(clic_opt_is_included(new_opt, *head)) return CLIC_ERR_DUPLICATE;
     new_opt->next = *(head);
     *(head) = new_opt;
     return CLIC_OK;
@@ -180,23 +207,15 @@ void clic_opt_mark_provided(struct clic_opt* opt)
         opt->was_provided = true;
 }
 
-bool clic_opt_was_provided(struct clic_opt *opt)
-{
-    return opt != NULL && opt->was_provided;
-}
-
-bool clic_opt_is_required(struct clic_opt *opt)
-{
-    return opt->required;
-}
-
-int clic_opt_get_arity(struct clic_opt *opt)
+unsigned int clic_opt_get_arity(struct clic_opt *opt)
 {
     return opt->arity;
 }
 
 clic_error clic_opt_add_argument(const char *arg, struct clic_opt *opt)
 {
+    if(opt->argc >= opt->arity) return CLIC_ERR_TOO_MANY_ARGS;
+
     /* INICIALIZA A LISTA */
     if(opt->arguments == NULL)
     {
@@ -227,15 +246,74 @@ clic_type clic_opt_get_type(struct clic_opt *opt)
     return opt->arg_type;
 }
 
-size_t clic_opt_get_argc(struct clic_opt *opt)
+clic_opt *clic_opt_find_missing_required(clic_opt *head)
 {
-    return opt->argc;
+    for (const clic_opt *p = head; p != NULL; p = p->next) {
+        if (p->required && !p->was_provided)
+            return (clic_opt *)p;
+    }
+    return NULL;
 }
+
 /*
  * API PÚBLICA
 */
 
-clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char *raw_long, const char *description, unsigned int arity, clic_type type,opt_action_fn action, bool required){
+bool clic_opt_was_provided(struct clic_opt *opt)
+{
+    return opt != NULL && opt->was_provided;
+}
+
+size_t clic_opt_get_argc(struct clic_opt *opt)
+{
+    return opt->argc;
+}
+
+void *clic_opt_get_args(struct clic_opt *opt, size_t *count, clic_error *err)
+{
+
+    if(opt == NULL || err == NULL || count == NULL) 
+    {
+        return NULL;
+    }
+    *err = CLIC_OK;
+
+    *count = 0;
+    size_t size = clic_type_size(opt->arg_type);
+    
+    if(size == 0)
+    {
+        *err = CLIC_ERR_INVALID_TYPE;
+        return NULL;
+    }
+
+    if(opt->argc == 0)
+    {
+        *err = CLIC_ERR_MISSING_ARGS;
+        return NULL;
+    }
+
+    char *buffer = malloc(opt->argc * size);
+    if(buffer == NULL)
+    {
+        *err = CLIC_ERR_NOMEM;
+        return NULL;
+    }
+    for(size_t i = 0; i < opt->argc; i++)
+    {
+        if(!clic_convert(opt->arguments[i], opt->arg_type, buffer + i * size))
+        {
+            free(buffer);
+            *err = CLIC_ERR_INVALID_TYPE;
+            return NULL;
+        }
+    }
+
+    *count = opt->argc;
+    return buffer;
+}
+
+clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char *raw_long, const char *description, unsigned int arity, clic_type type, bool required){
     char short_norm;
     const char *long_norm;
     clic_error e;
@@ -248,13 +326,10 @@ clic_error clic_opt_new(struct clic_opt **out, const char *raw_short, const char
         return e;
     if(type == CLIC_NULL && arity != 0) 
         return CLIC_ERR_INVALID_TYPE;
-    if(action == NULL) 
-        return CLIC_ERR_NULL_ARG;
 
     opt->short_name = short_norm;
     opt->long_name = long_norm;
     opt->description = description;
-    opt->opt_action = action;
     opt->arguments = NULL;
     opt->argc = 0;
     opt->arg_capacity = 0;

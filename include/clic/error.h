@@ -9,12 +9,17 @@ typedef enum{
 
     CLIC_ERR_LONG_TOO_SHORT,
     CLIC_ERR_LONG_INVALID_CHAR,
+
+    CLIC_ERR_MISSING_REQUIRED,
     
     // Erros do parser
     CLIC_ERR_DUPLICATE,
     CLIC_ERR_NOT_FOUND,
     CLIC_ERR_INVALID_TYPE,
 
+    // Erros dos commands    
+    CLIC_ERR_NO_ACTION,
+    
     // Erros gerais
     CLIC_ERR_NO_NAME,
     CLIC_ERR_NULL_ARG,
@@ -27,6 +32,6 @@ typedef enum{
     CLIC_ERR_NOMEM
 } clic_error;
 
-const char *clic_error_string(clic_error e);
+void print_clic_error(clic_error e, int line, char *file);
 
 #endif

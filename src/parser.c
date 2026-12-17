@@ -1,12 +1,17 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 #include "clic/parser.h"
 #include "clic/arity.h"
+#include "clic/command.h"
 #include "clic/error.h"
 #include "clic/opt.h"
 #include "clic/type.h"
+
+#include "command_priv.h"
+#include "opt_priv.h"
 
 typedef enum {
     PARSE_SEEK,     // lendo comandos ou opções
@@ -19,16 +24,6 @@ struct clic_parser
     struct clic_opt *options;
     size_t  option_count;
 };
-
-struct clic_parser *clic_parser_init(void)
-{
-    struct clic_parser *p = malloc(sizeof(struct clic_parser));
-    
-    p->options = NULL;
-    p->option_count = 0;
-
-    return p;
-}
 
 static bool is_valid_type(const char *s, clic_type type)
 {
@@ -55,47 +50,31 @@ static bool is_valid_type(const char *s, clic_type type)
     return false;
 }
 
-void clic_parser_free(clic_parser *parser)
-{
-    clic_opt_free_all(parser->options);
-    free(parser);
-}
-
-clic_error clic_parser_add_option(struct clic_parser *parser, clic_opt *new_opt)
-{
-    if(new_opt == NULL || parser == NULL)
-        return CLIC_ERR_NULL_ARG;
-    
-    clic_error e = clic_opt_add_to_list(new_opt, &parser->options);
-    if(e != CLIC_OK)
-        return e;
-    parser->option_count++;
-
-    return CLIC_OK;
-}
-
-clic_error clic_parse(struct clic_parser *parser,int argc, char *argv[]){
+clic_error clic_parse(struct clic_command *root, int argc, const char **argv){
     parse_mode mode = PARSE_SEEK;
-    clic_error curr_err;
-    struct clic_opt *curr_opt;
+    clic_error curr_err = CLIC_OK;
+    struct clic_opt *curr_opt = NULL;
 
     unsigned int curr_arity = 0;
+    if(root == NULL || argv == NULL) return CLIC_ERR_NULL_ARG;
 
+    clic_command_root_set_name(root, argv[0]);
     // Ignora o comando inicial
     argv++; 
     argc--;
 
     for(int i = 0; i < argc; i++){
-        char *token = argv[i];
+        const char *token = argv[i];
 
         if(mode == PARSE_SEEK)
         {
-            curr_err = clic_opt_find(parser->options, token, &curr_opt);
             if(!strcmp(token, "--"))
             {
                 mode = PARSE_ENDED;
                 continue;
             }
+
+            curr_err = clic_command_find_opt(root, token, &curr_opt); 
             if(curr_err != CLIC_OK) return curr_err;
 
             clic_opt_mark_provided(curr_opt);
@@ -103,7 +82,6 @@ clic_error clic_parse(struct clic_parser *parser,int argc, char *argv[]){
             curr_arity = clic_opt_get_arity(curr_opt);
             if(curr_arity != 0) mode = PARSE_ARGS;
         }
-
         else if(mode == PARSE_ARGS)
         {
             if(curr_opt == NULL)
@@ -123,19 +101,28 @@ clic_error clic_parse(struct clic_parser *parser,int argc, char *argv[]){
         }
         else if(mode == PARSE_ENDED)
         {
-            if(curr_opt != NULL)
-            {
-                clic_opt_add_argument(token, curr_opt);
-            
-                if(curr_arity <= clic_opt_get_argc(curr_opt))
-                {
-                    return CLIC_ERR_INTERNAL;
-                }
-            }
+            printf("Ainda não implementado\n");
+            return CLIC_ERR_INTERNAL;
         }
     }
+    
     if(curr_opt != NULL && curr_arity != 0)
         return CLIC_ERR_MISSING_ARGS;
-    return CLIC_OK;
+
+    return clic_command_check_required(root);
 }
 
+
+clic_error clic_run(struct clic_command *root, void *user_data, int *exit_code)
+{
+    if(root == NULL) return CLIC_ERR_NULL_ARG;
+
+    struct clic_command *cmd = root;
+    
+    command_action_fn act = clic_command_get_action(cmd);
+
+    if(act == NULL) return CLIC_ERR_NO_ACTION;
+
+    *exit_code = act(cmd, user_data);
+    return CLIC_OK;
+}

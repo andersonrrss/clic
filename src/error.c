@@ -1,35 +1,57 @@
 #include "clic/error.h"
 
-const char *clic_error_string(clic_error e)
+#include <stdio.h>
+
+void print_clic_error(clic_error e, int line, char *file)
 {
 	switch (e) {
 		case CLIC_ERR_DUPLICATE:
-			return "Duplicated option or command defition";
+			fprintf(stderr,"Duplicated option or command defition\n");
+			break;
 		case CLIC_ERR_SHORT_INVALID_CHAR:
-			return "Invalid char in option short name";
+			fprintf(stderr,"Invalid char in option short name\n");
+			break;
+		case CLIC_ERR_MISSING_REQUIRED:
+			fprintf(stderr,"Missing required option\n");
+			break;
 		case CLIC_ERR_SHORT_TOO_LONG:
-			return "Option short name is too long";
+			fprintf(stderr,"Option short name is too long\n");
+			break;
 		case CLIC_ERR_LONG_INVALID_CHAR:
-			return "Invalid char in option long name";
+			fprintf(stderr,"Invalid char in option long name\n");
+			break;
 		case CLIC_ERR_INVALID_TYPE:
-			return "Invalid type especified";
+			fprintf(stderr,"Invalid type especified\n");
+			break;
+		case CLIC_ERR_NO_ACTION:
+			fprintf(stderr,"Command has no action defined\n");
+			break;
 		case CLIC_ERR_LONG_TOO_SHORT:
-			return "Option long name is too short";
+			fprintf(stderr,"Option long name is too short\n");
+			break;
 		case CLIC_ERR_NOT_FOUND:
-			return "Option or command not found";
+			fprintf(stderr,"Option or command not found\n");
+			break;
 		case CLIC_ERR_NO_NAME:
-			return "Option or command does not have long or short name";
+			fprintf(stderr,"Option or command does not have long or short name\n");
+			break;
 		case CLIC_ERR_NULL_ARG:
-			return "One or more nil arguments";
+			fprintf(stderr,"One or more nil arguments\n");
+			break;
 		case CLIC_ERR_MISSING_ARGS:
-			return "Option or command has missing arguments";
+			fprintf(stderr,"Option or command has missing arguments\n");
+			break;
 		case CLIC_ERR_TOO_MANY_ARGS:
-			return "The current number of arguments exceeds the maximum number of arguments"; 
+			fprintf(stderr,"The current number of arguments exceeds the maximum number of arguments\n");
+			break; 
 		case CLIC_ERR_INTERNAL:
-			return "Internal unknown error";
+			fprintf(stderr,"Internal unknown error\n");
+			break;
 		case CLIC_OK:
-			return "No errors";
+			fprintf(stderr,"No errors\n");
+			break;
 		default:
-			return "INVALID ERROR CODE";
-	}	
+			fprintf(stderr,"INVALID ERROR CODE\n");
+	}
+	fprintf(stderr,"error in line %i, at file %s\n", line, file);
 }
